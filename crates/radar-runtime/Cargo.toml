@@ -1,0 +1,27 @@
+[package]
+name = "radar-runtime"
+version.workspace = true
+edition.workspace = true
+description = "Multi-agent runtime: frozen base tasks, leases, agent loop, derivation approval, event bus and blackboard, budgets, non-AI supervisor, acceptance, verification grading, reports, learning"
+
+[dependencies]
+radar-core = { workspace = true }
+radar-db = { workspace = true }
+radar-llm = { workspace = true }
+radar-tools = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tokio-stream = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+regex = { workspace = true }
+once_cell = { workspace = true }
+dashmap = { workspace = true }
+parking_lot = { workspace = true }
+html-escape = { workspace = true }
+uuid = { workspace = true }

@@ -1,0 +1,21 @@
+[package]
+name = "radar-db"
+version.workspace = true
+edition.workspace = true
+description = "SQLite (WAL) persistence: pool, migrations and all SQL"
+
+[dependencies]
+radar-core = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+url = { workspace = true }
+flate2 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

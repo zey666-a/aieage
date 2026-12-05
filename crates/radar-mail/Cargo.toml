@@ -1,0 +1,22 @@
+[package]
+name = "radar-mail"
+version.workspace = true
+edition.workspace = true
+description = "SMTP delivery (lettre), report e-mail rendering and the delivery queue"
+
+[dependencies]
+radar-core = { workspace = true }
+radar-db = { workspace = true }
+lettre = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+html-escape = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+chrono = { workspace = true }
+regex = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

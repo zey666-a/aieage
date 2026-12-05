@@ -1,0 +1,15 @@
+# Cargo configuration for AI Egg Radar.
+#
+# Windows GNU toolchains often ship an old system gcc whose MinGW headers lack
+# `GetTickCount64`, which the bundled SQLite source requires. Defining the
+# Windows target version fixes the C build. `force = false` keeps any value the
+# developer already has in the environment.
+
+[env]
+CFLAGS_x86_64_pc_windows_gnu = { value = "-D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -D__USE_MINGW_ANSI_STDIO=1", force = false }
+
+[build]
+# The dependency tree contains a few very large crates; a moderate job count
+# keeps peak memory acceptable on development machines.
+# (Override with `cargo build -j N` or CARGO_BUILD_JOBS.)
+jobs = 6

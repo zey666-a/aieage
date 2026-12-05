@@ -1,0 +1,22 @@
+[package]
+name = "radar-core"
+version.workspace = true
+edition.workspace = true
+description = "Shared foundations: configuration (.env beside the executable), paths, clock, secrets redaction, ids and errors"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+cron = { workspace = true }
+thiserror = { workspace = true }
+url = { workspace = true }
+argon2 = { workspace = true }
+uuid = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+regex = { workspace = true }
+base64 = { workspace = true }
+once_cell = { workspace = true }
+anyhow = { workspace = true }

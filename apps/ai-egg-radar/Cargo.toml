@@ -1,0 +1,16 @@
+[package]
+name = "ai-egg-radar"
+version.workspace = true
+edition.workspace = true
+description = "AI Egg Radar — multi-agent collector for AI free benefits (executable)"
+default-run = "ai-egg-radar"
+
+[[bin]]
+name = "ai-egg-radar"
+path = "src/main.rs"
+
+[dependencies]
+radar-app = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }
+anyhow = { workspace = true }
