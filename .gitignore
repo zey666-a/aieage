@@ -1,0 +1,74 @@
+# ============================================================================
+# AI Egg Radar - .gitignore
+# Merged from docs/.gitignore.example (template rules preserved, never replaced).
+# Git ignore rules do NOT protect secrets that are already tracked, and do not
+# stop secrets from being printed to logs or copied into build artifacts.
+# Real .env files live beside the executable and are never committed.
+# ============================================================================
+
+# --- Secrets & environment files (only *.example templates may be committed) ---
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+secrets.json
+
+# --- Runtime data, logs, caches, browser profiles ---
+/data/
+/logs/
+/browser-profile/
+/cache/
+**/data/
+**/logs/
+**/browser-profile/
+**/cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
+
+# --- Build outputs ---
+/target/
+**/target/
+**/node_modules/
+**/dist/
+/build/
+*.exe
+*.pdb
+*.dSYM/
+
+# --- Local deployment directories (may contain a real .env / data) ---
+# `deploy/` is reserved for a local deployment bundle, as in the template.
+# Tracked deployment manifests (Dockerfile, systemd, scripts) live in `packaging/`.
+/deploy/
+/release/
+/bundle/
+
+# --- Test & tooling artifacts ---
+/test-results/
+/test-artifacts/
+/coverage/
+/tmp/
+/temp/
+*.tmp
+.tsbuildinfo
+*.vitest-cache
+
+# --- Editor / OS noise ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo

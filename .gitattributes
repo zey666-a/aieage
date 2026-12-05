@@ -1,0 +1,33 @@
+# Normalize text to LF in the repository so shell scripts, systemd units and
+# Dockerfiles keep working when the repo is checked out on Linux.
+* text=auto eol=lf
+
+*.sh          text eol=lf
+*.service      text eol=lf
+*.timer        text eol=lf
+Dockerfile*    text eol=lf
+*.yml          text eol=lf
+*.yaml         text eol=lf
+*.toml         text eol=lf
+*.json         text eol=lf
+*.rs           text eol=lf
+*.ts           text eol=lf
+*.vue          text eol=lf
+*.css          text eol=lf
+*.html         text eol=lf
+*.sql           text eol=lf
+
+# Windows-only helper scripts keep CRLF
+*.ps1          text eol=crlf
+*.bat          text eol=crlf
+*.cmd          text eol=crlf
+
+# Binary assets
+*.png          binary
+*.jpg          binary
+*.jpeg         binary
+*.gif          binary
+*.ico          binary
+*.webp         binary
+*.woff         binary
+*.woff2        binary

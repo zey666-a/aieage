@@ -1,0 +1,50 @@
+# ============================================================================
+# AI Egg Radar - .dockerignore
+# Merged from docs/.dockerignore.example (template rules preserved).
+# Keeps real configuration, databases, caches and browser data out of the
+# Docker build context so they can never be baked into an image layer.
+# ============================================================================
+
+# --- Real configuration (never present in the build context) ---
+**/.env
+**/.env.*
+!**/.env.example
+
+# --- Version control, IDE and local metadata ---
+.git
+.gitignore
+.idea
+.vscode
+
+# --- Build outputs ---
+**/target
+**/node_modules
+**/dist
+**/build
+
+# --- Runtime data, logs, caches, browser profiles ---
+**/data
+**/logs
+**/browser-profile
+**/cache
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.sqlite3-wal
+**/*.sqlite3-shm
+**/*.log
+
+# --- Local deployment bundles, test artifacts, docs ---
+/deploy
+/release
+/bundle
+/test-results
+/test-artifacts
+/tmp
+docs/*.json
+*.md
+!README.md
