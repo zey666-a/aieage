@@ -12,6 +12,9 @@ reqwest = { workspace = true }
 rustls = { workspace = true }
 webpki-roots = { workspace = true }
 scraper = { workspace = true }
+ego-tree = "0.11"
+jiff = "1"
+chrono-tz = { workspace = true }
 feed-rs = { workspace = true }
 chromiumoxide = { workspace = true }
 url = { workspace = true }

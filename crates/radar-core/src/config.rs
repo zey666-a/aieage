@@ -153,6 +153,14 @@ pub enum TlsMode {
     None,
 }
 
+/// Configured model prices (USD per million tokens) used for *estimated*
+/// cost accounting. Never presented as the provider's actual bill.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct LlmPrices {
+    pub input_usd_per_mtok: f64,
+    pub output_usd_per_mtok: f64,
+}
+
 #[derive(Debug, Clone)]
 pub struct LlmConfig {
     pub provider: String,
@@ -161,6 +169,7 @@ pub struct LlmConfig {
     pub model: String,
     pub timeout_seconds: u64,
     pub max_output_tokens: u32,
+    pub prices: Option<LlmPrices>,
 }
 
 #[derive(Debug, Clone)]
@@ -626,6 +635,21 @@ impl Config {
             media_request_limit: r.opt_num::<u64>("DAILY_MEDIA_REQUEST_LIMIT", 1, u64::MAX),
         };
 
+        // ---- Model prices (optional; required to enforce a cost limit)
+        let price_in = r.opt_num::<f64>("LLM_PRICE_INPUT_USD_PER_MTOK", 0.0, 1_000_000.0);
+        let price_out = r.opt_num::<f64>("LLM_PRICE_OUTPUT_USD_PER_MTOK", 0.0, 1_000_000.0);
+        let prices = match (price_in, price_out) {
+            (Some(a), Some(b)) => Some(LlmPrices { input_usd_per_mtok: a, output_usd_per_mtok: b }),
+            (None, None) => None,
+            _ => {
+                r.bad("LLM_PRICE_INPUT_USD_PER_MTOK", "both LLM_PRICE_INPUT_USD_PER_MTOK and LLM_PRICE_OUTPUT_USD_PER_MTOK are required together");
+                None
+            }
+        };
+        if daily.llm_cost_limit.is_some() && prices.is_none() {
+            r.bad("DAILY_LLM_COST_LIMIT", "a cost limit cannot be enforced without LLM_PRICE_INPUT_USD_PER_MTOK / LLM_PRICE_OUTPUT_USD_PER_MTOK");
+        }
+
         // ---- LLM
         let llm_base = r.raw("LLM_BASE_URL");
         let llm_key = r.raw("LLM_API_KEY");
@@ -655,6 +679,7 @@ impl Config {
                         model,
                         timeout_seconds: r.num("LLM_TIMEOUT_SECONDS", 120, 5, 3600),
                         max_output_tokens: r.num("LLM_MAX_OUTPUT_TOKENS", 4000, 256, 200_000),
+                        prices,
                     });
                 } else {
                     r.bad("LLM_BASE_URL", "expected an http(s) URL");

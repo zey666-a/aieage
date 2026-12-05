@@ -19,13 +19,20 @@ use sqlx::sqlite::{
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
 /// Serialise a value for a TEXT JSON column.
-pub fn j<T: serde::Serialize>(value: &T) -> String {
+pub fn j<T: serde::Serialize + ?Sized>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "null".to_string())
 }
 
 /// Current UTC timestamp in storage format.
 pub fn now_sql() -> String {
     radar_core::clock::fmt_sql(&radar_core::clock::now())
+}
+
+/// Marks SQL that was assembled at runtime from **static fragments only** as
+/// executable, which sqlx 0.9 requires explicitly. Caller data never becomes
+/// part of such a string: it always travels in bind parameters.
+pub fn dyn_sql(sql: String) -> sqlx::AssertSqlSafe<String> {
+    sqlx::AssertSqlSafe(sql)
 }
 
 #[derive(Clone)]

@@ -378,6 +378,15 @@ pub struct OfferData {
     pub redemption_code: Option<String>,
     #[serde(default)]
     pub validity_after_claim: Option<String>,
+    /// When the source text was published / the activity runs / it ends, as
+    /// UTC RFC 3339. Mirrored on `offers` for queries; kept here so every
+    /// version snapshot is complete on its own.
+    #[serde(default)]
+    pub published_at: Option<String>,
+    #[serde(default)]
+    pub starts_at: Option<String>,
+    #[serde(default)]
+    pub ends_at: Option<String>,
     #[serde(default)]
     pub links: Vec<OfferLink>,
     #[serde(default)]
