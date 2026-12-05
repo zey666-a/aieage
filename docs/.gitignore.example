@@ -1,0 +1,25 @@
+# Merge into project .gitignore; sample rules, not a complete repo policy
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+/target/
+**/node_modules/
+**/dist/
+/deploy/
+/data/
+/logs/
+/browser-profile/
+/cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
