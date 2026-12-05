@@ -33,6 +33,8 @@ pub fn tls_config() -> rustls::ClientConfig {
 /// A client builder that never follows redirects automatically (the caller
 /// validates every hop) and applies the given total timeout.
 pub fn client_builder(timeout: Duration) -> reqwest::ClientBuilder {
+    // Idempotent; guarantees no client builder ever runs without a provider.
+    install_crypto_provider();
     reqwest::Client::builder()
         .use_preconfigured_tls(tls_config())
         .redirect(reqwest::redirect::Policy::none())

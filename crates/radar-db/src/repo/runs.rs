@@ -784,6 +784,13 @@ pub async fn tool_call_finish(db: &Db, id: &str, o: &ToolCallOutcome<'_>) -> Res
     Ok(())
 }
 
+/// Writes a call that was rejected before it ran (invalid arguments, an
+/// unknown tool) as a finished row, so it is still part of the record.
+pub async fn tool_call_record(db: &Db, c: &NewToolCall<'_>, o: &ToolCallOutcome<'_>) -> Result<()> {
+    tool_call_start(db, c).await?;
+    tool_call_finish(db, c.id, o).await
+}
+
 pub async fn tool_calls_task(db: &Db, task_id: &str, generation: Option<i64>) -> Result<Vec<ToolCallRow>> {
     Ok(sqlx::query_as("SELECT * FROM tool_calls WHERE task_id = ? AND (? IS NULL OR generation = ?) ORDER BY generation DESC, seq")
         .bind(task_id)

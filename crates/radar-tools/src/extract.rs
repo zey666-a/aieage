@@ -73,6 +73,7 @@ static ARTICLE: Lazy<Selector> = Lazy::new(|| sel("article"));
 static MAIN: Lazy<Selector> = Lazy::new(|| sel("main, [role='main']"));
 static H1: Lazy<Selector> = Lazy::new(|| sel("h1"));
 static TIME_EL: Lazy<Selector> = Lazy::new(|| sel("time[datetime]"));
+static LINK_ALT: Lazy<Selector> = Lazy::new(|| sel("link[rel~='alternate'][href], link[rel~='feed'][href]"));
 
 static CAPTCHA_RE: Lazy<Regex> = Lazy::new(|| {
     Regex::new("(?i)(验证码|人机验证|安全验证|滑动验证|完成验证|验证您是|拖动滑块|Access denied|Just a moment|Checking your browser|Verify you are human|Attention Required|captcha|cf-chl|challenge-platform|security check|请完成安全验证|访问过于频繁)")
@@ -232,6 +233,15 @@ pub fn link_hint(url: &url::Url, text: &str) -> &'static str {
     } else {
         ""
     }
+}
+
+/// Whether a plain link is very likely a feed (used for autodiscovery).
+fn is_feed_link(u: &url::Url, text: &str) -> bool {
+    let path = u.path().to_ascii_lowercase();
+    let t = text.to_lowercase();
+    let feed_word = t.contains("rss") || t.contains("订阅") || t.contains("feed");
+    let feed_path = ["/feed", "/feed/", "/rss", "/rss/", "/rss.xml", "/feed.xml", "/atom.xml", "/feeds/posts/default"].contains(&path.as_str());
+    feed_path || (feed_word && (path.contains("/feed") || path.contains("/rss") || path.ends_with(".xml")))
 }
 
 fn walk_text(node: ego_tree::NodeRef<'_, Node>, out: &mut String) {
@@ -493,7 +503,7 @@ fn extract_html(url: &url::Url, status: u16, body: &str, now: DateTime<Utc>) -> 
             text = a.value().attr("title").map(clean).unwrap_or_default();
         }
         let hint = link_hint(&abs, &text);
-        out.links.push(LinkRef { url: abs.to_string(), text: clean(&text), hint: hint.to_string() });
+        out.links.push(LinkRef { url: abs.to_string(), text: clean(&text), hint: if hint.is_empty() && is_feed_link(&abs, &text) { "feed".to_string() } else { hint.to_string() } });
     }
 
     // Images: page images plus the social preview image.
@@ -524,6 +534,22 @@ fn extract_html(url: &url::Url, status: u16, body: &str, now: DateTime<Utc>) -> 
         }
     }
     out.images.retain(|i| !i.url.is_empty());
+
+    // Feed autodiscovery: `<link rel="alternate" type="…rss+xml|atom+xml|feed+json">`
+    // and links that are obviously feeds, marked with the `feed` hint so the
+    // agent (and `read_feed`) can find them without guessing.
+    for l in doc.select(&LINK_ALT) {
+        let ltype = l.value().attr("type").unwrap_or("").to_ascii_lowercase();
+        if !(ltype.contains("rss") || ltype.contains("atom") || ltype.contains("feed") || l.value().attr("rel").is_some_and(|r| r.split_whitespace().any(|x| x == "feed"))) {
+            continue;
+        }
+        let Some(href) = l.value().attr("href") else { continue };
+        let Ok(abs) = base.join(href.trim()) else { continue };
+        if matches!(abs.scheme(), "http" | "https") && !out.links.iter().any(|x| x.url == abs.as_str() && x.hint == "feed") {
+            let text = l.value().attr("title").map(clean).filter(|t| !t.is_empty()).unwrap_or_else(|| "feed".into());
+            out.links.push(LinkRef { url: abs.to_string(), text, hint: "feed".into() });
+        }
+    }
 
     // List items: title-like links, in document order, with nearby dates.
     for a in doc.select(&A_HREF) {

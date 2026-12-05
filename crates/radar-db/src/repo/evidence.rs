@@ -30,6 +30,7 @@ pub mod kind {
     pub const GITHUB_README: &str = "github_readme";
     pub const GITHUB_RELEASE: &str = "github_release";
     pub const GITHUB_ISSUE: &str = "github_issue";
+    pub const GITHUB_COMMIT: &str = "github_commit";
 }
 
 pub mod fetch_method {
@@ -199,6 +200,17 @@ pub async fn hashes_task(db: &Db, task_id: &str) -> Result<Vec<String>> {
 pub async fn count_hash(db: &Db, run_id: &str, hash: &str) -> Result<i64> {
     let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM evidence WHERE run_id = ? AND content_hash = ?").bind(run_id).bind(hash).fetch_one(db.pool()).await?;
     Ok(n)
+}
+
+/// The oldest evidence of the run with this content hash, if any: what a
+/// re-read of the same page should point at instead of counting as new.
+pub async fn find_by_hash(db: &Db, run_id: &str, hash: &str) -> Result<Option<String>> {
+    let row: Option<(String,)> = sqlx::query_as("SELECT id FROM evidence WHERE run_id = ? AND content_hash = ? AND restricted = 0 ORDER BY created_at LIMIT 1")
+        .bind(run_id)
+        .bind(hash)
+        .fetch_optional(db.pool())
+        .await?;
+    Ok(row.map(|(id,)| id))
 }
 
 /// `(all, usable, restricted)` evidence rows of a task.

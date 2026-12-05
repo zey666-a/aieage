@@ -30,6 +30,10 @@ pub mod categories {
     pub const NOT_CONFIGURED: &str = "not_configured";
     pub const BROWSER_UNAVAILABLE: &str = "browser_unavailable";
     pub const EMPTY: &str = "empty";
+    /// The model's arguments did not satisfy the tool's schema.
+    pub const INVALID_ARGUMENTS: &str = "invalid_arguments";
+    /// The calling worker no longer holds the task's lease.
+    pub const LEASE_LOST: &str = "lease_lost";
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

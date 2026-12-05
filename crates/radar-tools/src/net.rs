@@ -42,6 +42,9 @@ pub enum IpClass {
     Reserved,
     Multicast,
     Unspecified,
+    /// 198.18.0.0/15: not routable on the Internet; seen as the fake-IP
+    /// answers of a local TUN proxy.
+    Benchmark,
 }
 
 impl IpClass {
@@ -55,6 +58,7 @@ impl IpClass {
             IpClass::Reserved => "reserved",
             IpClass::Multicast => "multicast",
             IpClass::Unspecified => "unspecified",
+            IpClass::Benchmark => "benchmark range (198.18.0.0/15, fake-IP answers of a local TUN proxy)",
         }
     }
 }
@@ -80,10 +84,11 @@ pub fn classify_ipv4(ip: Ipv4Addr) -> IpClass {
         IpClass::Reserved // "this network"
     } else if v4_in(o, [100, 64, 0, 0], 10) {
         IpClass::Cgnat
+    } else if v4_in(o, [198, 18, 0, 0], 15) {
+        IpClass::Benchmark
     } else if v4_in(o, [192, 0, 0, 0], 24)
         || v4_in(o, [192, 0, 2, 0], 24)
         || v4_in(o, [192, 88, 99, 0], 24)
-        || v4_in(o, [198, 18, 0, 0], 15)
         || v4_in(o, [198, 51, 100, 0], 24)
         || v4_in(o, [203, 0, 113, 0], 24)
     {
@@ -235,7 +240,7 @@ impl Target {
     }
 }
 
-pub async fn resolve_public(host: &str, port: u16, allow_private: bool) -> Result<Vec<SocketAddr>, ToolError> {
+pub async fn resolve_public(host: &str, port: u16, allow_private: bool, allow_fake_ip: bool) -> Result<Vec<SocketAddr>, ToolError> {
     let lower = host.to_ascii_lowercase();
     if lower == "localhost" || lower.ends_with(".localhost") || lower.ends_with(".local") || lower.ends_with(".internal") || lower.ends_with(".home.arpa") {
         return Err(ToolError::new("ssrf_rejected", "local network names are not allowed"));
@@ -261,7 +266,9 @@ pub async fn resolve_public(host: &str, port: u16, allow_private: bool) -> Resul
         }
         if !allow_private {
             let class = classify_ip(*ip);
-            if class != IpClass::Public {
+            // Only the fake-IP range can be tolerated by explicit setting;
+            // loopback, private, link-local, CGNAT and reserved never can.
+            if class != IpClass::Public && !(allow_fake_ip && class == IpClass::Benchmark) {
                 return Err(ToolError::new("ssrf_rejected", format!("{} address is not allowed", class.name())));
             }
         }
@@ -285,7 +292,7 @@ pub async fn validate_url(raw: &str, policy: &HttpPolicy) -> Result<Target, Tool
     let host = url.host_str().ok_or_else(|| ToolError::new("invalid_url", "URL has no host"))?.trim_end_matches('.').to_ascii_lowercase();
     let is_ip_literal = parse_host(&host).is_some();
     let port = url.port_or_known_default().unwrap_or(80);
-    let addrs = resolve_public(&host, port, policy.allow_private_network).await?;
+    let addrs = resolve_public(&host, port, policy.allow_private_network, policy.allow_fake_ip_range).await?;
     Ok(Target { url, host, port, addrs, is_ip_literal })
 }
 
@@ -771,6 +778,38 @@ pub fn parse_content_type(value: Option<&str>) -> (Option<String>, Option<String
 
 static SANITIZE_URL_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"([?&](?:token|key|secret|sign|signature|auth|password|code|api_key|apikey|access_token)=)[^&\s]+").unwrap());
 
+/// Parameters that identify a campaign or a click, not a resource.
+const TRACKING_PARAMS: &[&str] = &["fbclid", "gclid", "msclkid", "mc_cid", "mc_eid", "_ga", "_gl", "igshid", "yclid"];
+
+/// Normalised form of a URL for fingerprints and de-duplication: scheme and
+/// host in lower case, no fragment, no tracking parameters, remaining query
+/// parameters sorted, no trailing slash on the path.
+pub fn canonical_url(u: &url::Url) -> String {
+    let mut out = u.clone();
+    out.set_fragment(None);
+    let is_tracking = |k: &str| k.starts_with("utm_") || TRACKING_PARAMS.contains(&k);
+    let original: Vec<(String, String)> = out.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    let mut pairs: Vec<(String, String)> = original.iter().filter(|(k, _)| !is_tracking(k)).cloned().collect();
+    if pairs.is_empty() {
+        out.set_query(None);
+    } else {
+        let sorted = pairs.is_sorted_by(|a, b| a <= b);
+        pairs.sort();
+        // Only re-encode when something actually changed, so ordinary URLs
+        // keep their exact spelling.
+        if pairs.len() != original.len() || !sorted {
+            let mut q = out.query_pairs_mut();
+            q.clear().extend_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        }
+    }
+    let mut path = out.path().to_string();
+    while path.len() > 1 && path.ends_with('/') {
+        path.pop();
+    }
+    let _ = out.set_path(&path);
+    out.to_string()
+}
+
 /// Display form of a URL without credentials or secret-looking parameters.
 pub fn display_url(url: &url::Url) -> String {
     let mut u = url.clone();
@@ -787,7 +826,7 @@ mod tests {
 
     #[test]
     fn classifies_addresses() {
-        for ip in ["127.0.0.1", "10.0.0.1", "192.168.1.1", "172.16.0.1", "169.254.169.254", "100.100.100.200", "0.0.0.0", "224.0.0.1", "255.255.255.255", "192.0.2.1"] {
+        for ip in ["127.0.0.1", "10.0.0.1", "192.168.1.1", "172.16.0.1", "169.254.169.254", "100.100.100.200", "0.0.0.0", "224.0.0.1", "255.255.255.255", "192.0.2.1", "198.18.0.7"] {
             assert!(!is_public_ip(ip.parse().unwrap()), "{ip}");
         }
         for ip in ["8.8.8.8", "1.1.1.1", "104.18.1.1", "2606:4700::6810:101"] {
@@ -842,7 +881,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_internal_targets_without_network() {
-        let policy = HttpPolicy { allow_private_network: false, user_agent: "AIEggRadar/0.1 test".into(), max_body_bytes: 1024, max_redirects: 3, respect_robots: true, robots_cache_hours: 24 };
+        let policy = HttpPolicy { allow_private_network: false, allow_fake_ip_range: false, user_agent: "AIEggRadar/0.1 test".into(), max_body_bytes: 1024, max_redirects: 3, respect_robots: true, robots_cache_hours: 24 };
         let cases = [
             ("http://127.0.0.1/", "ssrf_rejected"),
             ("http://localhost/", "ssrf_rejected"),
@@ -852,6 +891,7 @@ mod tests {
             ("http://[::1]/", "ssrf_rejected"),
             ("http://[::ffff:127.0.0.1]/", "ssrf_rejected"),
             ("http://192.0.2.1/", "ssrf_rejected"),
+            ("http://198.18.0.7/", "ssrf_rejected"),
             ("http://a.local/", "ssrf_rejected"),
             ("http://user:pw@example.com/", "invalid_url"),
             ("file:///etc/passwd", "invalid_url"),
@@ -862,6 +902,21 @@ mod tests {
             let err = validate_url(u, &policy).await.err().unwrap_or_else(|| panic!("{u} should be rejected"));
             assert_eq!(err.category, category, "{u}");
         }
+    }
+
+    /// Machines behind a TUN proxy in fake-IP mode resolve every name into
+    /// 198.18.0.0/15. The operator can tolerate exactly that range; nothing
+    /// else about the policy changes.
+    #[tokio::test]
+    async fn fake_ip_range_is_opt_in_and_changes_nothing_else() {
+        let mut policy = HttpPolicy { allow_private_network: false, allow_fake_ip_range: true, user_agent: "AIEggRadar/0.1 test".into(), max_body_bytes: 1024, max_redirects: 3, respect_robots: true, robots_cache_hours: 24 };
+        let target = validate_url("http://198.18.0.7:8080/", &policy).await.unwrap();
+        assert_eq!(target.addrs[0].to_string(), "198.18.0.7:8080");
+        for (u, _) in [("http://127.0.0.1/", "ssrf_rejected"), ("http://10.0.0.1/", "ssrf_rejected"), ("http://169.254.169.254/", "ssrf_rejected"), ("http://192.0.2.1/", "ssrf_rejected"), ("http://[::1]/", "ssrf_rejected")] {
+            assert_eq!(validate_url(u, &policy).await.err().unwrap_or_else(|| panic!("{u} should be rejected")).category, "ssrf_rejected", "{u} stays blocked");
+        }
+        policy.allow_fake_ip_range = false;
+        assert_eq!(validate_url("http://198.18.0.7/", &policy).await.err().unwrap().category, "ssrf_rejected");
     }
 
     #[test]

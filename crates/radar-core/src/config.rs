@@ -226,6 +226,10 @@ pub struct SchedulerConfig {
 #[derive(Debug, Clone)]
 pub struct HttpPolicy {
     pub allow_private_network: bool,
+    /// Allow 198.18.0.0/15 (RFC 2544 benchmark range), which is what a local
+    /// TUN proxy in fake-IP mode answers for every name. Loopback, private,
+    /// link-local, CGNAT and cloud metadata addresses stay blocked.
+    pub allow_fake_ip_range: bool,
     pub user_agent: String,
     pub max_body_bytes: usize,
     pub max_redirects: u8,
@@ -802,6 +806,7 @@ impl Config {
         }
         let http = HttpPolicy {
             allow_private_network: allow_private && app_env != AppEnv::Production,
+            allow_fake_ip_range: r.bool("HTTP_ALLOW_FAKE_IP_RANGE", false),
             user_agent: r.raw("HTTP_USER_AGENT").unwrap_or_else(|| format!("AIEggRadar/{VERSION} (+public-source-monitoring)")),
             max_body_bytes: r.num::<u64>("HTTP_MAX_BODY_BYTES", 2 * 1024 * 1024, 16 * 1024, 64 * 1024 * 1024) as usize,
             max_redirects: r.num::<u64>("HTTP_MAX_REDIRECTS", 5, 0, 10) as u8,
