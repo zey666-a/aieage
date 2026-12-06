@@ -41,7 +41,12 @@ pub fn init_tls() {
 }
 
 pub fn init_logging(level: &str) {
-    let filter = EnvFilter::try_new(level).unwrap_or_else(|_| EnvFilter::new("info"));
+    let spec = if level.contains("html5ever") {
+        level.to_string()
+    } else {
+        format!("{level},html5ever=error")
+    };
+    let filter = EnvFilter::try_new(&spec).unwrap_or_else(|_| EnvFilter::new("info,html5ever=error"));
     let _ = tracing_subscriber::fmt().with_env_filter(filter).with_target(false).try_init();
 }
 

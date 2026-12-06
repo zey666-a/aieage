@@ -200,11 +200,12 @@ pub async fn generate_and_publish(rt: &Runtime, run: &RunRow, is_partial: bool) 
         "anomaly_list": detail.anomaly_list,
     });
 
-    let html = render_html(&run.report_date, version, &digest, &key_section, &new_changed_section, &expiring_section, &unverified_section, &detail.anomaly_list);
-    let text = render_text(&run.report_date, version, &digest, &key_section, &new_changed_section, &expiring_section, &unverified_section);
+    let report_id = new_id("rep");
+    let base_url = rt.cfg.public_base_url.as_deref().map(|s| s.trim_end_matches('/'));
+    let html = render_html(&run.report_date, version, &report_id, base_url, &digest, &key_section, &new_changed_section, &expiring_section, &unverified_section, &detail.anomaly_list);
+    let text = render_text(&run.report_date, version, &report_id, base_url, &digest, &key_section, &new_changed_section, &expiring_section, &unverified_section);
     let content_hash = radar_core::ids::short_key(&[&html, &text]);
 
-    let report_id = new_id("rep");
     let mut offer_links: Vec<(String, i64, &'static str, i64)> = Vec::new();
     for (sec_name, list) in [
         ("key", &key_section),
@@ -300,6 +301,8 @@ fn esc(s: &str) -> String {
 fn render_html(
     date: &str,
     version: i64,
+    report_id: &str,
+    base_url: Option<&str>,
     digest: &str,
     key: &[OfferRow],
     new_changed: &[OfferRow],
@@ -311,6 +314,14 @@ fn render_html(
     h.push_str("<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>AI 鸡蛋雷达简报</title></head><body>");
     h.push_str(&format!("<h1>AI 鸡蛋雷达 · {} (v{})</h1>", esc(date), version));
     h.push_str(&format!("<p>{}</p>", esc(digest)));
+    if let Some(base) = base_url {
+        let rep_url = format!("{base}/reports/{report_id}");
+        h.push_str(&format!(
+            "<p><a href=\"{}\" target=\"_blank\" rel=\"noopener\">在网页中查看完整简报</a> · <a href=\"{}/\" target=\"_blank\" rel=\"noopener\">打开今日鸡蛋首页</a></p>",
+            esc(&rep_url),
+            esc(base)
+        ));
+    }
 
     for (title, list) in [
         ("重点福利", key),
@@ -324,12 +335,17 @@ fn render_html(
         } else {
             h.push_str("<ul>");
             for o in list {
+                let link_html = match base_url {
+                    Some(base) => format!(" — <a href=\"{}/offers/{}\" target=\"_blank\" rel=\"noopener\">查看详情</a>", esc(base), esc(&o.id)),
+                    None => String::new(),
+                };
                 h.push_str(&format!(
-                    "<li><strong>[{}] {} · {}</strong> — {}</li>",
+                    "<li><strong>[{}] {} · {}</strong> — {}{}</li>",
                     esc(&o.grade),
                     esc(&o.product),
                     esc(&o.data.title),
-                    esc(&o.data.summary)
+                    esc(&o.data.summary),
+                    link_html
                 ));
             }
             h.push_str("</ul>");
@@ -350,13 +366,19 @@ fn render_html(
 fn render_text(
     date: &str,
     version: i64,
+    report_id: &str,
+    base_url: Option<&str>,
     digest: &str,
     key: &[OfferRow],
     new_changed: &[OfferRow],
     expiring: &[OfferRow],
     unverified: &[OfferRow],
 ) -> String {
-    let mut t = format!("AI 鸡蛋雷达 · {date} (v{version})\n{digest}\n\n");
+    let mut t = format!("AI 鸡蛋雷达 · {date} (v{version})\n{digest}\n");
+    if let Some(base) = base_url {
+        t.push_str(&format!("网页完整简报: {base}/reports/{report_id}\n今日鸡蛋首页: {base}/\n"));
+    }
+    t.push('\n');
     for (title, list) in [
         ("重点福利", key),
         ("新增与变更", new_changed),
@@ -365,7 +387,11 @@ fn render_text(
     ] {
         t.push_str(&format!("== {title} ({}) ==\n", list.len()));
         for o in list {
-            t.push_str(&format!("- [{}] {} · {}: {}\n", o.grade, o.product, o.data.title, o.data.summary));
+            let detail = match base_url {
+                Some(base) => format!(" ({base}/offers/{})", o.id),
+                None => String::new(),
+            };
+            t.push_str(&format!("- [{}] {} · {}: {}{detail}\n", o.grade, o.product, o.data.title, o.data.summary));
         }
         t.push('\n');
     }

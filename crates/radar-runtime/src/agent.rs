@@ -50,7 +50,16 @@ pub async fn run_task(rt: &Runtime, job: &Job) -> AgentOutcome {
         _ => build_initial_messages(rt, job).await,
     };
 
-    let mut tools = rt.registry.specs(WEB_TOOLS);
+    let enabled_tools: Vec<&str> = WEB_TOOLS
+        .iter()
+        .copied()
+        .filter(|t| match *t {
+            "web_search" => rt.cfg.search.is_some(),
+            "analyze_image" => rt.services.vision.is_some(),
+            _ => true,
+        })
+        .collect();
+    let mut tools = rt.registry.specs(&enabled_tools);
     tools.extend(specs::collab_specs());
     tools.push(specs::submit_spec(&job.task.kind));
 
@@ -58,6 +67,7 @@ pub async fn run_task(rt: &Runtime, job: &Job) -> AgentOutcome {
     let mut steps: u32 = 0;
     let mut recovering = job.task.status == task_status::RECOVERING;
     let mut recovery_attempts: u32 = 0;
+    let mut last_recovery_id: Option<String> = None;
 
     loop {
         if job.cancel.is_cancelled() {
@@ -240,6 +250,9 @@ pub async fn run_task(rt: &Runtime, job: &Job) -> AgentOutcome {
                 Ok(out) => {
                     if recovering && out.progress {
                         recovering = false;
+                        if let Some(rid) = last_recovery_id.take() {
+                            let _ = runs::recovery_finish(&rt.db, &rid, true, Some(1), out.progress_note.as_deref(), None).await;
+                        }
                         let _ = runs::task_transition(&rt.db, &job.lease, task_status::RUNNING, &rt.now_sql()).await;
                         let _ = events::publish(
                             &rt.db,
@@ -294,6 +307,7 @@ pub async fn run_task(rt: &Runtime, job: &Job) -> AgentOutcome {
                     )
                     .await;
                     let _ = runs::recovery_finish(&rt.db, &rec_id, false, None, Some(&e.message), None).await;
+                    last_recovery_id = Some(rec_id);
 
                     let err_payload = json!({
                         "error": e.category,
