@@ -7,8 +7,12 @@ description = "Axum HTTP layer: public API, SSE progress, admin passphrase sessi
 [dependencies]
 radar-core = { workspace = true }
 radar-db = { workspace = true }
+radar-tools = { workspace = true }
 radar-runtime = { workspace = true }
 radar-mail = { workspace = true }
+sqlx = { workspace = true }
+url = { workspace = true }
+hex = { workspace = true }
 axum = { workspace = true }
 tower = { workspace = true }
 tower-http = { workspace = true }

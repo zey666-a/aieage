@@ -2081,6 +2081,9 @@ name = "radar-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argon2",
+ "async-trait",
+ "axum",
  "chrono",
  "clap",
  "radar-core",
@@ -2091,6 +2094,7 @@ dependencies = [
  "radar-testkit",
  "radar-tools",
  "radar-web",
+ "rand 0.10.4",
  "reqwest",
  "rustls",
  "serde",
@@ -2170,6 +2174,7 @@ name = "radar-mail"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "chrono",
  "html-escape",
  "lettre",
@@ -2191,6 +2196,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "chrono",
+ "chrono-tz",
  "dashmap",
  "html-escape",
  "once_cell",
@@ -2207,6 +2213,7 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
 ]
 
@@ -2215,14 +2222,21 @@ name = "radar-testkit"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argon2",
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "chrono",
+ "http",
+ "http-body-util",
+ "parking_lot",
  "radar-app",
  "radar-core",
  "radar-db",
  "radar-llm",
+ "radar-mail",
  "radar-runtime",
+ "radar-web",
  "rand 0.10.4",
  "regex",
  "serde",
@@ -2230,6 +2244,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2284,6 +2299,7 @@ dependencies = [
  "bytes",
  "chrono",
  "futures",
+ "hex",
  "hmac",
  "http",
  "http-body-util",
@@ -2291,11 +2307,13 @@ dependencies = [
  "radar-db",
  "radar-mail",
  "radar-runtime",
+ "radar-tools",
  "rand 0.10.4",
  "regex",
  "serde",
  "serde_json",
  "sha2",
+ "sqlx",
  "subtle",
  "thiserror",
  "tokio",
@@ -2304,6 +2322,7 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
+ "url",
  "uuid",
 ]
 
@@ -3222,6 +3241,7 @@ dependencies = [
  "bytes",
  "libc",
  "mio",
+ "parking_lot",
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",

@@ -10,7 +10,15 @@ radar-db = { workspace = true }
 radar-app = { workspace = true }
 radar-runtime = { workspace = true }
 radar-llm = { workspace = true }
+radar-mail = { workspace = true }
+radar-web = { workspace = true }
+argon2 = { workspace = true }
+async-trait = { workspace = true }
+parking_lot = { workspace = true }
 axum = { workspace = true }
+tower = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 serde = { workspace = true }

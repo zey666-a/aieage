@@ -7,6 +7,7 @@ description = "SMTP delivery (lettre), report e-mail rendering and the delivery 
 [dependencies]
 radar-core = { workspace = true }
 radar-db = { workspace = true }
+async-trait = { workspace = true }
 lettre = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }

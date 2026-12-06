@@ -346,6 +346,13 @@ pub async fn list_due(db: &Db, now: &str) -> Result<Vec<SourceRow>> {
 }
 
 /// Every source that is enabled and verified regardless of due time.
+/// Enabled sources that belong to one product (normalised comparison).
+pub async fn list_by_product(db: &Db, product: &str) -> Result<Vec<SourceRow>> {
+    let key = normalize_product(product);
+    let all = list_enabled(db).await?;
+    Ok(all.into_iter().filter(|s| s.product.as_deref().map(normalize_product) == Some(key.clone())).collect())
+}
+
 pub async fn list_enabled(db: &Db) -> Result<Vec<SourceRow>> {
     let sql = "SELECT * FROM sources WHERE enabled = 1 AND lifecycle IN ('enabled', 'degraded', 'cooling') AND retired_at IS NULL ORDER BY priority, id";
     Ok(sqlx::query_as(sql).fetch_all(db.pool()).await?)

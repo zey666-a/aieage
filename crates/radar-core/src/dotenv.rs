@@ -66,6 +66,12 @@ impl EnvFile {
         &self.path
     }
 
+    /// Parses dotenv text without reading a file (tests, diagnostics).
+    pub fn from_text(path: PathBuf, text: &str) -> Self {
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        Self { path, map: parse(text) }
+    }
+
     pub fn get(&self, key: &str) -> Option<&str> {
         self.map.get(key).map(String::as_str)
     }

@@ -591,6 +591,14 @@ impl Config {
         Self::build(env, dir.to_path_buf())
     }
 
+    /// Builds a configuration from `.env`-format text without reading a file
+    /// (tests of the upper crates, diagnostics on arbitrary files).
+    pub fn from_env_text(text: &str, base_dir: PathBuf) -> Result<Self, ConfigError> {
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let env = EnvFile::from_text(base_dir.join(".env"), text);
+        Self::build(env, base_dir)
+    }
+
     fn build(env: EnvFile, base_dir: PathBuf) -> Result<Self, ConfigError> {
         let env_path = env.path().to_path_buf();
         let mut r = Reader { env: &env, missing: Vec::new(), invalid: Vec::new() };

@@ -423,7 +423,7 @@ pub async fn tasks_list(db: &Db, run_id: &str, kind: Option<&str>, terminal: Opt
     let mut sql = String::from("SELECT * FROM tasks WHERE run_id = ?");
     match kind {
         Some(_) => sql.push_str(" AND kind = ?"),
-        None => sql.push_str(" AND ? IS NOT NULL"),
+        None => sql.push_str(" AND ? IS NULL"),
     }
     match terminal {
         Some(true) => sql.push_str(&format!(" AND status IN {TERMINAL_LIST}")),
@@ -552,6 +552,19 @@ pub async fn task_wait(db: &Db, lease: &Lease, now: &str, not_before: Option<&st
         .bind(now)
         .bind(&lease.task_id)
         .bind(lease.generation)
+        .execute(db.pool())
+        .await?;
+    Ok(r.rows_affected() > 0)
+}
+
+/// Puts an executing task whose worker stopped heart-beating back into the
+/// queue (the reaper's decision). The stale worker's lease generation is
+/// bumped on the next claim, so its late writes are refused.
+pub async fn task_requeue_stale(db: &Db, task_id: &str, expected_generation: i64, now: &str) -> Result<bool> {
+    let r = sqlx::query(crate::dyn_sql(format!("UPDATE tasks SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ? AND lease_generation = ? AND status IN {EXECUTING_LIST}")))
+        .bind(now)
+        .bind(task_id)
+        .bind(expected_generation)
         .execute(db.pool())
         .await?;
     Ok(r.rows_affected() > 0)

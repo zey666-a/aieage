@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { addRecipient, deleteRecipient, updateRecipient } from '../../api'
 import type { Recipient } from '../../api/types'
 import { UNAUTHORIZED_EVENT } from '../../api/client'
 import { useToast } from '../../composables/useToast'
 import { errorMessage, errorLines } from '../../utils/errors'
 import { formatDateTime } from '../../utils/format'
-import StatusBadge from '../StatusBadge.vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
 
 /**
