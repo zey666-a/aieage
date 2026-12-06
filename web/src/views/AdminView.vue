@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   approveConfigChange,
+  batchSources,
   cancelRun,
   importSources,
   listAdminSources,
@@ -33,6 +34,33 @@ const changes = shallowRef<ConfigChange[]>([])
 const audits = shallowRef<AuditEntry[]>([])
 const busy = ref(false)
 const activeRunId = ref<string | null>(null)
+const catFilter = ref('')
+const keyword = ref('')
+
+const filteredSources = computed(() => {
+  const q = keyword.value.trim().toLowerCase()
+  return sources.value.filter((s) => {
+    if (catFilter.value && s.category !== catFilter.value) return false
+    if (q && !s.name.toLowerCase().includes(q) && !s.id.toLowerCase().includes(q) && !(s.product ?? '').toLowerCase().includes(q)) return false
+    return true
+  })
+})
+
+const categories = computed(() => Array.from(new Set(sources.value.map((s) => s.category))).sort())
+
+async function onBatch(ids: string[] | 'all_ready' | 'all', action: 'enable' | 'disable'): Promise<void> {
+  if (!csrfToken.value) return
+  busy.value = true
+  try {
+    const res = await batchSources(csrfToken.value, { ids, action })
+    toast.success(`批量操作完成：已更新 ${res.updated} 个来源`)
+    await loadAll()
+  } catch (e) {
+    toast.error(errorMessage(e))
+  } finally {
+    busy.value = false
+  }
+}
 
 async function loadAll(): Promise<void> {
   if (!authenticated.value) return
@@ -202,12 +230,25 @@ onMounted(async () => {
       </div>
 
       <section v-if="tab === 'sources'" class="card panel table-wrap">
+        <div class="row-gap" style="margin-bottom: 12px;">
+          <input v-model="keyword" class="input" type="search" placeholder="筛选 ID / 名称 / 产品" style="max-width: 220px;" />
+          <select v-model="catFilter" class="input" style="max-width: 160px;">
+            <option value="">全部分类</option>
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </select>
+          <button class="btn btn--primary btn--sm" type="button" :disabled="busy" @click="onBatch('all_ready', 'enable')">一键启用已验证 (ready)</button>
+          <button class="btn btn--sm" type="button" :disabled="busy || !filteredSources.length" @click="onBatch(filteredSources.map((s) => s.id), 'enable')">
+            一键启用当前筛选 ({{ filteredSources.length }})
+          </button>
+          <button class="btn btn--sm" type="button" :disabled="busy" @click="onBatch('all', 'enable')">一键启用全部</button>
+          <button class="btn btn--sm" type="button" :disabled="busy" @click="onBatch('all', 'disable')">一键停用全部</button>
+        </div>
         <table class="table">
           <thead>
             <tr><th>ID</th><th>名称</th><th>分类</th><th>适配器</th><th>状态</th><th>启用</th><th>操作</th></tr>
           </thead>
           <tbody>
-            <tr v-for="s in sources" :key="s.id">
+            <tr v-for="s in filteredSources" :key="s.id">
               <td><code>{{ s.id }}</code></td>
               <td>{{ s.name }}</td>
               <td>{{ s.category }}</td>

@@ -376,10 +376,20 @@ pub async fn admin_sources_batch(State(st): State<Arc<AppState>>, headers: Heade
         "disable" => false,
         _ => return Err(ApiError::bad_request("action must be enable or disable")),
     };
-    let target_ids: Vec<String> = if body.ids.as_str() == Some("all_ready") {
-        sources::list_all(&st.rt.db).await?.into_iter().filter(|s| s.lifecycle == "ready").map(|s| s.id).collect()
-    } else {
-        serde_json::from_value(body.ids).map_err(|e| ApiError::bad_request(e.to_string()))?
+    let target_ids: Vec<String> = match body.ids.as_str() {
+        Some("all_ready") => sources::list_all(&st.rt.db)
+            .await?
+            .into_iter()
+            .filter(|s| s.lifecycle == "ready")
+            .map(|s| s.id)
+            .collect(),
+        Some("all") => sources::list_all(&st.rt.db)
+            .await?
+            .into_iter()
+            .filter(|s| s.lifecycle != "retired")
+            .map(|s| s.id)
+            .collect(),
+        _ => serde_json::from_value(body.ids).map_err(|e| ApiError::bad_request(e.to_string()))?,
     };
     let mut updated = 0;
     for id in target_ids {
@@ -387,6 +397,16 @@ pub async fn admin_sources_batch(State(st): State<Arc<AppState>>, headers: Heade
             updated += 1;
         }
     }
+    let ip = auth::client_ip(&headers);
+    let _ = db_admin::audit(
+        &st.rt.db,
+        "admin",
+        if enable { "source_batch_enable" } else { "source_batch_disable" },
+        None,
+        Some(&format!("updated={updated}")),
+        Some(&ip),
+    )
+    .await;
     Ok(Json(json!({ "updated": updated })))
 }
 

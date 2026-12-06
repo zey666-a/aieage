@@ -534,7 +534,7 @@ export interface SourceValidateResult {
 }
 /** POST /api/admin/sources/batch 的请求体（契约 §2.3） */
 export interface SourceBatchRequest {
-  ids: string[] | 'all_ready'
+  ids: string[] | 'all_ready' | 'all'
   action: 'enable' | 'disable'
 }
 /** POST /api/admin/sources/batch 的响应（前端命名） */
